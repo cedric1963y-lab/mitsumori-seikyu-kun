@@ -18,9 +18,9 @@ abstract final class PlanLimits {
   static const yearlyProductId = 'jp.mitsumori.app.premium.yearly';
   static const subscriptionGroupName = 'かんたん見積・請求くん Premium';
   static const monthlyPriceYen = 100;
-  static const yearlyPriceYen = 1200;
+  static const yearlyPriceYen = 1000;
   static const monthlyPriceLabel = '¥100';
-  static const yearlyPriceLabel = '¥1,200';
+  static const yearlyPriceLabel = '¥1,000';
   static const bundleId = 'jp.mitsumori.app';
 
   /// Introductory offer set in App Store Connect for both products.
@@ -78,7 +78,7 @@ abstract final class PlanLimits {
 abstract final class AppInfo {
   static const name = 'かんたん見積・請求くん';
   static const shortName = '見積・請求くん';
-  static const version = '1.0.8';
+  static const version = '1.0.9';
 }
 
 abstract final class AppLinks {

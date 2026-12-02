@@ -77,7 +77,7 @@ Excelのひな形やパソコンがなくても、iPhoneだけで書類が仕上
 
 - グループ: かんたん見積・請求くん Premium
 - jp.mitsumori.app.premium.monthly（Premium Monthly / 1か月 / ¥100）
-- jp.mitsumori.app.premium.yearly（Premium Yearly / 1年 / ¥1,200）
+- jp.mitsumori.app.premium.yearly（Premium Yearly / 1年 / ¥1,000）
 - 両方に導入オファー「1週間無料」。アプリの購入画面は、無料体験の対象の Apple ID にだけ「1週間無料」と表示する（StoreKit 2 の対象判定を使用）。
 
 ## 審査メモの下書き
@@ -92,6 +92,6 @@ Excelのひな形やパソコンがなくても、iPhoneだけで書類が仕上
 
 無料プランの上限: 取引先2件・品目10件・書類は月3件まで（見積書から請求書への変換は数えない）。上限に達したとき、または「設定」>「プラン」でプレミアムの購入画面が開きます。購入画面には価格・期間・自動更新の説明、購入の復元、利用規約（Apple標準EULA）とプライバシーポリシーへのリンクがあります。無料体験の文言は、StoreKitが対象と判定したApple IDにだけ表示します。
 
-サブスクリプション: jp.mitsumori.app.premium.monthly（¥100/月）、jp.mitsumori.app.premium.yearly（¥1,200/年）、いずれも1週間の無料体験付き。
+サブスクリプション: jp.mitsumori.app.premium.monthly（¥100/月）、jp.mitsumori.app.premium.yearly（¥1,000/年）、いずれも1週間の無料体験付き。
 
 印影・ロゴ（プレミアム）は PHPickerViewController で選んだ画像1枚だけを読み込むため、写真ライブラリへのアクセス許可は求めず、Info.plist に権限の説明文はありません。位置情報・カメラ・連絡先などの権限も使いません。

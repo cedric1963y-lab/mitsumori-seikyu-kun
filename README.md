@@ -4,7 +4,7 @@
 
 - Bundle ID: `jp.mitsumori.app` / 1.0.0+1 / iPhone のみ / 日本語
 - データは端末内の JSON（`Documents/mitsumori_seikyu`）。アカウント・サーバー・広告・解析なし
-- サブスクリプション: `jp.mitsumori.app.premium.monthly`（¥100/月）、`jp.mitsumori.app.premium.yearly`（¥1,200/年）、グループ「かんたん見積・請求くん Premium」、1週間無料体験
+- サブスクリプション: `jp.mitsumori.app.premium.monthly`（¥100/月）、`jp.mitsumori.app.premium.yearly`（¥1,000/年）、グループ「かんたん見積・請求くん Premium」、1週間無料体験
 - 無料: 取引先2件・品目10件・書類は月3件（見積→請求の変換は数えない）、PDF に小さくフッター。今月・先月の書類と未入金の請求書を表示
 - プレミアム: 上限なし、フッターなし、印影・ロゴ、過去の書類の表示と検索、CSV
 - 印影・ロゴは `PHPickerViewController`（`ios/Runner/AppDelegate.swift` の `SealPicker`）で選ぶため、写真ライブラリの権限文言は不要

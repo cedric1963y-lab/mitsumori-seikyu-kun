@@ -7,10 +7,43 @@ import '../models/models.dart';
 import '../screens/premium_screen.dart';
 import '../theme.dart';
 
-void showSnack(BuildContext context, String message, {SnackBarAction? action}) {
+void showSnack(
+  BuildContext context,
+  String message, {
+  SnackBarAction? action,
+  bool atTop = false,
+}) {
+  EdgeInsetsGeometry? margin;
+  if (atTop) {
+    final media = MediaQuery.maybeOf(context);
+    if (media != null) {
+      // Sit just under the app bar so the toast does not cover bottom
+      // actions such as「行を追加」after converting to an invoice.
+      const snackHeight = 56.0;
+      final bottom =
+          media.size.height -
+          media.padding.top -
+          kToolbarHeight -
+          12 -
+          snackHeight;
+      margin = EdgeInsets.fromLTRB(
+        16,
+        0,
+        16,
+        bottom.clamp(80.0, media.size.height),
+      );
+    }
+  }
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message), action: action));
+    ..showSnackBar(
+      SnackBar(
+        content: Text(message),
+        action: action,
+        behavior: atTop ? SnackBarBehavior.floating : null,
+        margin: margin,
+      ),
+    );
 }
 
 Future<void> openPremium(BuildContext context, {LimitKind? reason}) {

@@ -3,6 +3,8 @@ PODS:
   - in_app_purchase_storekit (0.0.1):
     - Flutter
     - FlutterMacOS
+  - integration_test (0.0.1):
+    - Flutter
   - printing (1.0.0):
     - Flutter
   - share_plus (0.0.1):
@@ -13,6 +15,7 @@ PODS:
 DEPENDENCIES:
   - Flutter (from `Flutter`)
   - in_app_purchase_storekit (from `.symlinks/plugins/in_app_purchase_storekit/darwin`)
+  - integration_test (from `.symlinks/plugins/integration_test/ios`)
   - printing (from `.symlinks/plugins/printing/ios`)
   - share_plus (from `.symlinks/plugins/share_plus/ios`)
   - url_launcher_ios (from `.symlinks/plugins/url_launcher_ios/ios`)
@@ -22,6 +25,8 @@ EXTERNAL SOURCES:
     :path: Flutter
   in_app_purchase_storekit:
     :path: ".symlinks/plugins/in_app_purchase_storekit/darwin"
+  integration_test:
+    :path: ".symlinks/plugins/integration_test/ios"
   printing:
     :path: ".symlinks/plugins/printing/ios"
   share_plus:
@@ -32,6 +37,7 @@ EXTERNAL SOURCES:
 SPEC CHECKSUMS:
   Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
   in_app_purchase_storekit: 2342c0a5da86593124d08dd13d920f39a52b273a
+  integration_test: 252f60fa39af5e17c3aa9899d35d908a0721b573
   printing: bfc11ab4553c1728730eefb778f4647280044111
   share_plus: 796a4b55a883a34f4f1ff7bbd19436879a5055db
   url_launcher_ios: bb13df5870e8c4234ca12609d04010a21be43dfa

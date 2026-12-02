@@ -110,6 +110,7 @@ class _DocumentScreenState extends State<DocumentScreen> {
       target == null
           ? '請求書 ${invoice!.number} を作りました。'
           : '${invoice!.number} に明細を追加しました。',
+      atTop: true,
     );
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(

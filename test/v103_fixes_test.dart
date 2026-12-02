@@ -14,7 +14,7 @@ void main() {
       multiLine: true,
     ).firstMatch(pubspec)!;
     expect(AppInfo.version, match.group(1));
-    expect(AppInfo.version, '1.0.8');
+    expect(AppInfo.version, '1.0.9');
   });
 
   test('fallback prices include the 1-week free trial', () {
@@ -33,7 +33,7 @@ void main() {
     final controller = await openController(directory);
     expect(controller.storeProducts, isEmpty);
     expect(controller.priceFor(PlanLimits.monthlyProductId), '¥100');
-    expect(controller.priceFor(PlanLimits.yearlyProductId), '¥1,200');
+    expect(controller.priceFor(PlanLimits.yearlyProductId), '¥1,000');
     expect(controller.trialFor(PlanLimits.monthlyProductId), '1週間');
     expect(controller.trialFor(PlanLimits.yearlyProductId), '1週間');
     controller.dispose();

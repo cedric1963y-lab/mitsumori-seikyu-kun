@@ -399,7 +399,7 @@ void main() {
         ),
         StoreProduct(
           id: PlanLimits.yearlyProductId,
-          priceLabel: '¥1,200',
+          priceLabel: '¥1,000',
           title: '年額',
         ),
       ],
@@ -408,7 +408,7 @@ void main() {
     await c.refreshProduct();
     expect(c.trialFor(PlanLimits.monthlyProductId), '1週間');
     expect(c.trialFor(PlanLimits.yearlyProductId), isNull);
-    expect(c.priceFor(PlanLimits.yearlyProductId), '¥1,200');
+    expect(c.priceFor(PlanLimits.yearlyProductId), '¥1,000');
     expect(formatYen(PlanLimits.yearlyPriceYen), PlanLimits.yearlyPriceLabel);
   });
 }

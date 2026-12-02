@@ -2,7 +2,7 @@ name: mitsumori_seikyu
 description: "一人親方・小規模事業者向け。見積書と請求書を現場で作ってPDFで送る。"
 publish_to: 'none'
 
-version: 1.0.8+12
+version: 1.0.9+13
 
 environment:
   sdk: ^3.13.4
@@ -24,6 +24,8 @@ dependencies:
 
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
   image: ^4.10.1
   flutter_lints: ^6.0.0

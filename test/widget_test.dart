@@ -132,7 +132,7 @@ void main() {
 
     expect(find.text('¥100'), findsOneWidget);
     expect(find.text('/ 1か月（自動更新）'), findsOneWidget);
-    expect(find.text('¥1,200'), findsOneWidget);
+    expect(find.text('¥1,000'), findsOneWidget);
     expect(find.text('/ 1年（自動更新）'), findsOneWidget);
     expect(find.text('1週間無料で月額をはじめる'), findsOneWidget);
     expect(find.text('1週間無料で年額をはじめる'), findsOneWidget);
@@ -161,7 +161,7 @@ void main() {
     expect(find.text('購入を復元'), findsOneWidget);
     await tester.scrollUntilVisible(find.textContaining('バージョン'), 200);
     expect(find.text('${AppInfo.name} ${AppInfo.version}'), findsOneWidget);
-    expect(find.textContaining('1.0.8'), findsOneWidget);
+    expect(find.textContaining('1.0.9'), findsOneWidget);
     controller.dispose();
   });
 }
