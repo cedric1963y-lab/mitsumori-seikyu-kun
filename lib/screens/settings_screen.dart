@@ -7,6 +7,7 @@ import '../models/models.dart';
 import '../plan/limits.dart';
 import '../services/links.dart';
 import '../services/share_service.dart';
+import '../services/toolbox.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'profile_screen.dart';
@@ -156,6 +157,37 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Panel(
+            key: const Key('toolbox-panel'),
+            padding: EdgeInsets.zero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(14, 14, 14, 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '職人の道具箱',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        '同じ現場仕事のためのアプリです。',
+                        style: TextStyle(color: AppColors.muted, fontSize: 13),
+                      ),
+                    ],
+                  ),
+                ),
+                for (final app in SisterApps.all) ...[
+                  const Divider(height: 1),
+                  _StoreAppTile(app: app),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Panel(
             padding: EdgeInsets.zero,
             child: ListTile(
               key: const Key('open-guide'),
@@ -241,6 +273,26 @@ class _LinkTile extends StatelessWidget {
       trailing: const Icon(Icons.open_in_new, size: 20),
       onTap: () async {
         final ok = await openExternal(url);
+        if (!ok && context.mounted) showSnack(context, 'ページを開けませんでした。');
+      },
+    );
+  }
+}
+
+class _StoreAppTile extends StatelessWidget {
+  const _StoreAppTile({required this.app});
+
+  final SisterApp app;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      key: Key('toolbox-${app.id}'),
+      title: Text(app.name),
+      subtitle: Text(app.blurb),
+      trailing: const Icon(Icons.open_in_new, size: 20),
+      onTap: () async {
+        final ok = await openExternal(app.storeUrl);
         if (!ok && context.mounted) showSnack(context, 'ページを開けませんでした。');
       },
     );

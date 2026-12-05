@@ -161,7 +161,7 @@ void main() {
     expect(find.text('購入を復元'), findsOneWidget);
     await tester.scrollUntilVisible(find.textContaining('バージョン'), 200);
     expect(find.text('${AppInfo.name} ${AppInfo.version}'), findsOneWidget);
-    expect(find.textContaining('1.0.9'), findsOneWidget);
+    expect(find.textContaining('1.0.10'), findsOneWidget);
     controller.dispose();
   });
 }
