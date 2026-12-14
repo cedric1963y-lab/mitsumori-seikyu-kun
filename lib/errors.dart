@@ -8,7 +8,19 @@ class InvalidInput implements Exception {
   String toString() => message;
 }
 
-enum LimitKind { customers, items, documents, seal, history, csv }
+enum LimitKind {
+  customers,
+  items,
+  documents,
+  seal,
+  history,
+  csv,
+  documentTypes,
+  report,
+  taxCsv,
+  photos,
+  backup,
+}
 
 /// A free-plan cap was hit. The UI answers with the premium screen.
 class LimitReached implements Exception {

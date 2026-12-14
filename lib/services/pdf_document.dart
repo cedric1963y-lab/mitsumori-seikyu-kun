@@ -26,6 +26,7 @@ Future<Uint8List> buildDocumentPdf({
   Uint8List? seal,
   String? footer,
   String lineHeading = '品目・内容',
+  List<Uint8List> photos = const [],
 }) async {
   final font = pw.Font.ttf(fontData);
   final bold = pw.Font.ttf(boldFontData);
@@ -78,13 +79,86 @@ Future<Uint8List> buildDocumentPdf({
       ],
     ),
   );
+  if (photos.isNotEmpty) {
+    document.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.fromLTRB(42, 40, 42, 34),
+        theme: theme,
+        footer: (context) => _footer(context, footer),
+        build: (context) => [
+          pw.Text(
+            '現場写真（${doc.kind.label} No. ${doc.number}）',
+            style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
+          ),
+          pw.SizedBox(height: 4),
+          pw.Container(height: 0.8, color: _accent),
+          pw.SizedBox(height: 10),
+          for (var i = 0; i < photos.length; i++)
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(bottom: 12),
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(
+                    '写真 ${i + 1}',
+                    style: const pw.TextStyle(fontSize: 9, color: _muted),
+                  ),
+                  pw.SizedBox(height: 3),
+                  pw.Container(
+                    height: 318,
+                    width: double.infinity,
+                    alignment: pw.Alignment.center,
+                    decoration: pw.BoxDecoration(
+                      border: pw.Border.all(color: _line, width: 0.6),
+                    ),
+                    child: pw.Image(
+                      pw.MemoryImage(photos[i]),
+                      fit: pw.BoxFit.contain,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
   return document.save();
 }
+
+String _titleFor(DocKind kind) => switch (kind) {
+  DocKind.estimate => '御見積書',
+  DocKind.invoice => '請求書',
+  DocKind.delivery => '納品書',
+  DocKind.receipt => '領収書',
+};
+
+String _leadFor(DocKind kind) => switch (kind) {
+  DocKind.estimate => '下記のとおりお見積り申し上げます。',
+  DocKind.invoice => '下記のとおりご請求申し上げます。',
+  DocKind.delivery => '下記のとおり納品いたしました。',
+  DocKind.receipt => '上記の金額を正に領収いたしました。',
+};
+
+String _amountLabelFor(DocKind kind) => switch (kind) {
+  DocKind.estimate => 'お見積金額\n（税込）',
+  DocKind.invoice => 'ご請求金額\n（税込）',
+  DocKind.delivery => '合計金額\n（税込）',
+  DocKind.receipt => '領収金額\n（税込）',
+};
+
+String? _dueTextFor(DocKind kind) => switch (kind) {
+  DocKind.estimate => '有効期限',
+  DocKind.invoice => 'お支払期限',
+  DocKind.delivery => '納品日',
+  DocKind.receipt => null,
+};
 
 String _spaced(String text) => text.split('').join(' ');
 
 pw.Widget _title(Doc doc) {
-  final title = doc.kind == DocKind.estimate ? '御見積書' : '請求書';
+  final title = _titleFor(doc.kind);
   return pw.Column(
     children: [
       pw.Row(
@@ -126,8 +200,9 @@ pw.Widget _title(Doc doc) {
 }
 
 pw.Widget _addressee(Doc doc, DocTotals totals) {
-  final estimate = doc.kind == DocKind.estimate;
-  final due = doc.due;
+  final receipt = doc.kind == DocKind.receipt;
+  final dueText = _dueTextFor(doc.kind);
+  final due = dueText == null ? null : doc.due;
   return pw.Column(
     crossAxisAlignment: pw.CrossAxisAlignment.start,
     children: [
@@ -161,15 +236,14 @@ pw.Widget _addressee(Doc doc, DocTotals totals) {
         ),
       ],
       pw.SizedBox(height: 10),
-      if (doc.title.isNotEmpty) ...[
+      if (doc.title.isNotEmpty && !receipt) ...[
         pw.Text('件名：${doc.title}', style: const pw.TextStyle(fontSize: 10.5)),
         pw.SizedBox(height: 6),
       ],
-      pw.Text(
-        estimate ? '下記のとおりお見積り申し上げます。' : '下記のとおりご請求申し上げます。',
-        style: const pw.TextStyle(fontSize: 9.5),
-      ),
-      pw.SizedBox(height: 8),
+      if (!receipt) ...[
+        pw.Text(_leadFor(doc.kind), style: const pw.TextStyle(fontSize: 9.5)),
+        pw.SizedBox(height: 8),
+      ],
       pw.Container(
         padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         decoration: pw.BoxDecoration(
@@ -179,7 +253,7 @@ pw.Widget _addressee(Doc doc, DocTotals totals) {
           crossAxisAlignment: pw.CrossAxisAlignment.center,
           children: [
             pw.Text(
-              estimate ? 'お見積金額\n（税込）' : 'ご請求金額\n（税込）',
+              _amountLabelFor(doc.kind),
               style: const pw.TextStyle(fontSize: 8.5, lineSpacing: 1),
             ),
             pw.SizedBox(width: 10),
@@ -196,10 +270,19 @@ pw.Widget _addressee(Doc doc, DocTotals totals) {
           ],
         ),
       ),
+      if (receipt) ...[
+        pw.SizedBox(height: 6),
+        pw.Text(
+          '但し　${doc.title.trim().isEmpty ? '工事代金' : doc.title.trim()}として',
+          style: const pw.TextStyle(fontSize: 10),
+        ),
+        pw.SizedBox(height: 3),
+        pw.Text(_leadFor(doc.kind), style: const pw.TextStyle(fontSize: 9.5)),
+      ],
       if (due != null) ...[
         pw.SizedBox(height: 6),
         pw.Text(
-          '${estimate ? '有効期限' : 'お支払期限'}：${formatDate(due)}',
+          '$dueText：${formatDate(due)}',
           style: const pw.TextStyle(fontSize: 9.5),
         ),
       ],

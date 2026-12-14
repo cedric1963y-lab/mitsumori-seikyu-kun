@@ -9,6 +9,8 @@ import '../format.dart';
 import '../ids.dart';
 import '../logic/combine_lines.dart';
 import '../logic/csv.dart';
+import '../logic/sales_summary.dart';
+import '../logic/tax_csv.dart';
 import '../logic/totals.dart';
 import '../models/models.dart';
 import '../plan/entitlement.dart';
@@ -112,6 +114,17 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> load() async {
+    await _loadData();
+    try {
+      await purchases.start(_onPurchase);
+      await _applyStoreSubscriptions();
+    } catch (_) {
+      // Documents still work when StoreKit cannot start.
+    }
+    notifyListeners();
+  }
+
+  Future<void> _loadData() async {
     await repository.init();
     customers = await repository.loadCustomers();
     items = await repository.loadItems();
@@ -125,13 +138,6 @@ class AppController extends ChangeNotifier {
     trialTipShown = settings['trialTipShown'] == true;
     _counters = _intMap(settings['counters']);
     _created = _intMap(settings['created']);
-    try {
-      await purchases.start(_onPurchase);
-      await _applyStoreSubscriptions();
-    } catch (_) {
-      // Documents still work when StoreKit cannot start.
-    }
-    notifyListeners();
   }
 
   static Map<String, int> _intMap(Object? raw) {
@@ -429,8 +435,29 @@ class AppController extends ChangeNotifier {
 
   /// A blank draft for the editor. Throws when the free allowance is used.
   Doc newDraft(DocKind kind) {
+    if (kind.premiumOnly && !premium) {
+      throw const LimitReached(LimitKind.documentTypes);
+    }
     if (!canCreateDocument) throw const LimitReached(LimitKind.documents);
     final today = dateOnly(_now());
+    if (kind.premiumOnly) {
+      return Doc(
+        id: '',
+        kind: kind,
+        number: '',
+        customerId: '',
+        customerName: '',
+        honorific: '御中',
+        customerAddress: '',
+        title: '',
+        issueDate: dayKey(today),
+        dueDate: kind == DocKind.delivery ? dayKey(today) : null,
+        lines: const [],
+        note: '',
+        status: DocStatus.unsent,
+        createdAt: _now(),
+      );
+    }
     return Doc(
       id: '',
       kind: kind,
@@ -589,6 +616,105 @@ class AppController extends ChangeNotifier {
     await _saveSettings();
     notifyListeners();
     return invoice;
+  }
+
+  /// 納品書 / 領収書 made from a 見積書 or 請求書 (premium). Copies the
+  /// customer, 件名, lines and 現場写真; the source document is unchanged.
+  Future<Doc> createFromDocument(String sourceId, DocKind kind) async {
+    if (!premium) throw const LimitReached(LimitKind.documentTypes);
+    if (!kind.premiumOnly) throw const InvalidInput('作れない書類です。');
+    final source = documentById(sourceId);
+    if (source == null) throw const InvalidInput('書類が見つかりません。');
+    final today = dateOnly(_now());
+    final issued = kind == DocKind.receipt && source.paidDate != null
+        ? parseDayKey(source.paidDate!)
+        : today;
+    final doc = Doc(
+      id: createId(),
+      kind: kind,
+      number: _nextNumber(kind, issued),
+      customerId: source.customerId,
+      customerName: source.customerName,
+      honorific: source.honorific,
+      customerAddress: source.customerAddress,
+      title: source.title,
+      issueDate: dayKey(issued),
+      dueDate: kind == DocKind.delivery ? dayKey(today) : null,
+      lines: source.lines,
+      note: kind == DocKind.receipt ? '' : source.note,
+      status: DocStatus.unsent,
+      createdAt: _now(),
+      sourceId: source.id,
+      photos: source.photos,
+    );
+    documents = [...documents, doc];
+    await repository.saveDocuments(documents);
+    await _saveSettings();
+    notifyListeners();
+    return doc;
+  }
+
+  /// Documents made from [docId] with [createFromDocument].
+  List<Doc> derivedFrom(String docId) => [
+    for (final d in documents)
+      if (d.sourceId == docId && d.kind.premiumOnly) d,
+  ];
+
+  // ------------------------------------------------------------- 現場写真
+
+  /// Adds JPEG photos to a document (premium), up to
+  /// [PlanLimits.maxPhotosPerDocument]. Returns how many were added.
+  Future<int> addPhotos(String docId, List<Uint8List> images) async {
+    if (!premium) throw const LimitReached(LimitKind.photos);
+    final index = documents.indexWhere((d) => d.id == docId);
+    if (index < 0) throw const InvalidInput('書類が見つかりません。');
+    final doc = documents[index];
+    final room = PlanLimits.maxPhotosPerDocument - doc.photos.length;
+    if (room <= 0) {
+      throw const InvalidInput(
+        '写真は1つの書類に${PlanLimits.maxPhotosPerDocument}枚までです。',
+      );
+    }
+    final names = <String>[];
+    for (final image in images.where((i) => i.isNotEmpty).take(room)) {
+      final name = '${createId()}.jpg';
+      await repository.savePhoto(name, image);
+      names.add(name);
+    }
+    if (names.isEmpty) return 0;
+    documents = [...documents]
+      ..[index] = doc.copyWith(photos: [...doc.photos, ...names]);
+    await repository.saveDocuments(documents);
+    notifyListeners();
+    return names.length;
+  }
+
+  Future<void> removePhoto(String docId, String name) async {
+    final index = documents.indexWhere((d) => d.id == docId);
+    if (index < 0) throw const InvalidInput('書類が見つかりません。');
+    final doc = documents[index];
+    documents = [...documents]
+      ..[index] = doc.copyWith(
+        photos: [for (final p in doc.photos) if (p != name) p],
+      );
+    await repository.saveDocuments(documents);
+    await _deleteUnusedPhotos([name]);
+    notifyListeners();
+  }
+
+  Future<Uint8List?> photoBytes(String name) => repository.loadPhoto(name);
+
+  Future<void> _deleteUnusedPhotos(Iterable<String> names) async {
+    final used = {for (final d in documents) ...d.photos};
+    for (final name in names) {
+      if (!used.contains(name)) {
+        try {
+          await repository.deletePhoto(name);
+        } catch (_) {
+          // A leftover file is harmless.
+        }
+      }
+    }
   }
 
   // ------------------------------------------------------- 請求書をまとめる
@@ -801,6 +927,7 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> deleteDocument(String id) async {
+    final removedPhotos = documentById(id)?.photos ?? const <String>[];
     documents = [
       for (final d in documents)
         if (d.id != id)
@@ -812,6 +939,7 @@ class AppController extends ChangeNotifier {
             d,
     ];
     await repository.saveDocuments(documents);
+    await _deleteUnusedPhotos(removedPhotos);
     notifyListeners();
   }
 
@@ -820,7 +948,15 @@ class AppController extends ChangeNotifier {
   /// A4 portrait PDF. The free plan adds a small footer and leaves out the
   /// 印影 / ロゴ.
   Future<Uint8List> pdfBytesFor(Doc doc) async {
+    final photos = <Uint8List>[];
+    if (premium) {
+      for (final name in doc.photos) {
+        final bytes = await repository.loadPhoto(name);
+        if (bytes != null) photos.add(bytes);
+      }
+    }
     return buildDocumentPdf(
+      photos: photos,
       fontData: await _fontData(),
       boldFontData: _boldFont ??= await _loadBoldFont(),
       doc: doc,
@@ -854,6 +990,60 @@ class AppController extends ChangeNotifier {
       '見積請求一覧_$stamp.csv',
       Uint8List.fromList(utf8.encode(csv)),
     );
+  }
+
+  /// 月別・取引先別の売上と未入金 as CSV (premium).
+  Future<String> exportSalesSummary(int year) async {
+    if (!premium) throw const LimitReached(LimitKind.report);
+    final csv = salesSummaryCsv(documents, year);
+    return repository.writeExport(
+      '売上集計_$year.csv',
+      Uint8List.fromList(utf8.encode(csv)),
+    );
+  }
+
+  /// 確定申告用の年間売上CSV for freee or 弥生 (premium).
+  Future<String> exportTaxCsv(int year, TaxCsvFormat format) async {
+    if (!premium) throw const LimitReached(LimitKind.taxCsv);
+    final bytes = taxCsvBytes(documents, year, format);
+    return repository.writeExport('年間売上_${format.key}_$year.csv', bytes);
+  }
+
+  // ------------------------------------------------------------- バックアップ
+
+  /// Writes a backup file to send to iCloud Drive (premium).
+  Future<String> exportBackup() async {
+    if (!premium) throw const LimitReached(LimitKind.backup);
+    final json = await repository.backupJson(
+      createdAt: _now(),
+      appVersion: AppInfo.version,
+    );
+    final stamp = dayKey(_now()).replaceAll('-', '');
+    return repository.writeExport(
+      '見積請求くん_バックアップ_$stamp.json',
+      Uint8List.fromList(utf8.encode(jsonEncode(json))),
+    );
+  }
+
+  /// Reads a backup file without changing anything.
+  BackupSummary inspectBackup(String text) {
+    try {
+      return BackupSummary.parse(jsonDecode(text));
+    } on FormatException catch (e) {
+      throw InvalidInput(
+        e.message.isEmpty ? 'バックアップファイルを読み込めませんでした。' : e.message,
+      );
+    }
+  }
+
+  /// Replaces all data on this iPhone with the backup. Free on every plan,
+  /// so a new iPhone can always take over its data.
+  Future<BackupSummary> restoreBackup(String text) async {
+    final summary = inspectBackup(text);
+    await repository.restoreBackup(jsonDecode(text));
+    await _loadData();
+    notifyListeners();
+    return summary;
   }
 
   // -------------------------------------------------------------- purchases

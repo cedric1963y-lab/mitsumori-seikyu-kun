@@ -22,7 +22,9 @@ enum TaxRate {
 
 enum DocKind {
   estimate('estimate', '見積書', '見積', 'Q'),
-  invoice('invoice', '請求書', '請求', 'INV');
+  invoice('invoice', '請求書', '請求', 'INV'),
+  delivery('delivery', '納品書', '納品', 'DN'),
+  receipt('receipt', '領収書', '領収', 'RC');
 
   const DocKind(this.key, this.label, this.shortLabel, this.prefix);
 
@@ -32,10 +34,22 @@ enum DocKind {
   final String prefix;
 
   /// 有効期限 for a 見積書, 支払期限 for a 請求書.
-  String get dueLabel => this == DocKind.estimate ? '有効期限' : '支払期限';
+  String get dueLabel => switch (this) {
+    DocKind.estimate => '有効期限',
+    DocKind.invoice => '支払期限',
+    DocKind.delivery => '納品日',
+    DocKind.receipt => '受領日',
+  };
 
-  static DocKind fromKey(Object? key) =>
-      key == 'invoice' ? DocKind.invoice : DocKind.estimate;
+  /// 納品書・領収書 are premium (added in 1.1.0).
+  bool get premiumOnly => this == DocKind.delivery || this == DocKind.receipt;
+
+  static DocKind fromKey(Object? key) {
+    for (final kind in values) {
+      if (kind.key == key) return kind;
+    }
+    return DocKind.estimate;
+  }
 }
 
 enum DocStatus {
@@ -420,6 +434,7 @@ class Doc {
     this.paidDate,
     this.sourceId,
     this.convertedId,
+    this.photos = const [],
   });
 
   final String id;
@@ -455,6 +470,9 @@ class Doc {
   /// For a 見積書 turned into a 請求書: the 請求書 id.
   final String? convertedId;
 
+  /// 現場写真 file names (premium), printed on pages after the document.
+  final List<String> photos;
+
   DateTime get issued => parseDayKey(issueDate);
 
   DateTime? get due => dueDate == null ? null : parseDayKey(dueDate!);
@@ -487,6 +505,7 @@ class Doc {
     String? convertedId,
     bool clearConvertedId = false,
     bool clearSourceId = false,
+    List<String>? photos,
   }) {
     return Doc(
       id: id,
@@ -506,6 +525,7 @@ class Doc {
       paidDate: clearPaidDate ? null : (paidDate ?? this.paidDate),
       sourceId: clearSourceId ? null : sourceId,
       convertedId: clearConvertedId ? null : (convertedId ?? this.convertedId),
+      photos: photos ?? this.photos,
     );
   }
 
@@ -527,10 +547,12 @@ class Doc {
     'paidDate': ?paidDate,
     'sourceId': ?sourceId,
     'convertedId': ?convertedId,
+    if (photos.isNotEmpty) 'photos': photos,
   };
 
   static Doc fromJson(Map<String, dynamic> json) {
     final rawLines = json['lines'];
+    final rawPhotos = json['photos'];
     String? optional(Object? v) => v is String && v.isNotEmpty ? v : null;
     return Doc(
       id: _string(json['id']),
@@ -554,6 +576,11 @@ class Doc {
       paidDate: optional(json['paidDate']),
       sourceId: optional(json['sourceId']),
       convertedId: optional(json['convertedId']),
+      photos: [
+        if (rawPhotos is List)
+          for (final name in rawPhotos)
+            if (name is String && name.isNotEmpty) name,
+      ],
     );
   }
 }

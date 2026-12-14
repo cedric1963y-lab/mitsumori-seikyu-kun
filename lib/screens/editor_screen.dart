@@ -343,9 +343,13 @@ class _EditorScreenState extends State<EditorScreen> {
               key: const Key('doc-title'),
               controller: _title,
               onChanged: (_) => _dirty = true,
-              decoration: const InputDecoration(
-                labelText: '件名（任意）',
-                hintText: '空欄のままでも保存できます',
+              decoration: InputDecoration(
+                labelText: kind == DocKind.receipt
+                    ? '但し書き（任意・例：外壁塗装工事代金）'
+                    : '件名（任意）',
+                hintText: kind == DocKind.receipt
+                    ? '空欄なら「工事代金として」と入ります'
+                    : '空欄のままでも保存できます',
               ),
             ),
             const SizedBox(height: 10),
@@ -358,17 +362,19 @@ class _EditorScreenState extends State<EditorScreen> {
                     onTap: () => _pickDate(due: false),
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _DateBox(
-                    label: kind.dueLabel,
-                    value: due == null ? '未設定' : formatDate(due),
-                    onTap: () => _pickDate(due: true),
-                    onClear: due == null
-                        ? null
-                        : () => _update(_doc.copyWith(clearDueDate: true)),
+                if (kind != DocKind.receipt) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _DateBox(
+                      label: kind.dueLabel,
+                      value: due == null ? '未設定' : formatDate(due),
+                      onTap: () => _pickDate(due: true),
+                      onClear: due == null
+                          ? null
+                          : () => _update(_doc.copyWith(clearDueDate: true)),
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
             SectionTitle(

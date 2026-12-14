@@ -69,6 +69,36 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                 icon: const Icon(Icons.receipt_long_outlined),
                 label: const Text('請求書を作る'),
               ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      key: const Key('new-delivery'),
+                      onPressed: () => Navigator.pop(context, DocKind.delivery),
+                      icon: Icon(
+                        AppScope.of(context).premium
+                            ? Icons.local_shipping_outlined
+                            : Icons.lock_outline,
+                      ),
+                      label: const Text('納品書'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      key: const Key('new-receipt'),
+                      onPressed: () => Navigator.pop(context, DocKind.receipt),
+                      icon: Icon(
+                        AppScope.of(context).premium
+                            ? Icons.receipt_outlined
+                            : Icons.lock_outline,
+                      ),
+                      label: const Text('領収書'),
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 8),
               const Text(
                 '見積書は、あとから1タップで請求書にできます。',

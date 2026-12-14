@@ -130,9 +130,10 @@ void main() {
     await tester.pumpWidget(host(controller!, const PremiumScreen()));
     await frames(tester);
 
-    expect(find.text('¥100'), findsOneWidget);
+    expect(find.text('¥200'), findsOneWidget);
     expect(find.text('/ 1か月（自動更新）'), findsOneWidget);
-    expect(find.text('¥1,000'), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const Key('restore')), 200);
+    expect(find.text('¥2,000'), findsOneWidget);
     expect(find.text('/ 1年（自動更新）'), findsOneWidget);
     expect(find.text('1週間無料で月額をはじめる'), findsOneWidget);
     expect(find.text('1週間無料で年額をはじめる'), findsOneWidget);
@@ -161,7 +162,7 @@ void main() {
     expect(find.text('購入を復元'), findsOneWidget);
     await tester.scrollUntilVisible(find.textContaining('バージョン'), 200);
     expect(find.text('${AppInfo.name} ${AppInfo.version}'), findsOneWidget);
-    expect(find.textContaining('1.0.10'), findsOneWidget);
+    expect(find.textContaining('1.1.0'), findsOneWidget);
     controller.dispose();
   });
 }

@@ -14,4 +14,15 @@ class SealPicker {
     if (result == null || result.isEmpty) return null;
     return result;
   }
+
+  /// 現場写真: up to [limit] JPEGs (long side 1600 px), empty when canceled.
+  Future<List<Uint8List>> pickPhotos(int limit) async {
+    final result = await _channel.invokeMethod<List<Object?>>('pickPhotos', {
+      'limit': limit,
+    });
+    return [
+      for (final item in result ?? const [])
+        if (item is Uint8List && item.isNotEmpty) item,
+    ];
+  }
 }

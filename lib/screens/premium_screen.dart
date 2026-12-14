@@ -73,6 +73,16 @@ class _PremiumScreenState extends State<PremiumScreen> {
         return '過去の書類の表示と検索はプレミアムの機能です。';
       case LimitKind.csv:
         return 'CSVの書き出しはプレミアムの機能です。';
+      case LimitKind.documentTypes:
+        return '領収書・納品書の作成はプレミアムの機能です。';
+      case LimitKind.report:
+        return '取引先別・月別の売上と未入金の集計はプレミアムの機能です。';
+      case LimitKind.taxCsv:
+        return '確定申告用の年間売上CSV（freee・弥生）はプレミアムの機能です。';
+      case LimitKind.photos:
+        return '書類への現場写真の添付はプレミアムの機能です。';
+      case LimitKind.backup:
+        return 'iCloud Driveへのバックアップはプレミアムの機能です。';
       case null:
         return null;
     }
@@ -124,6 +134,11 @@ class _PremiumScreenState extends State<PremiumScreen> {
           const _Benefit(text: '印影・ロゴを書類に印字'),
           const _Benefit(text: '過去の書類をすべて表示・キーワード検索'),
           const _Benefit(text: '書類の一覧をCSVで書き出し'),
+          const _Benefit(text: '領収書・納品書も作れる（見積書・請求書から1タップ）'),
+          const _Benefit(text: '取引先別・月別の売上と未入金を集計'),
+          const _Benefit(text: '確定申告用の年間売上CSV（freee・弥生の形式）'),
+          const _Benefit(text: '書類に現場写真を添付（PDFに入ります）'),
+          const _Benefit(text: 'iCloud Driveにバックアップ（機種変更の引き継ぎ）'),
           if (active && expires != null) ...[
             const SizedBox(height: 8),
             _NoteCard(
@@ -334,16 +349,16 @@ class _Benefit extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 6),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.check_circle, color: AppColors.orange, size: 22),
-          const SizedBox(width: 10),
+          const Icon(Icons.check_circle, color: AppColors.orange, size: 20),
+          const SizedBox(width: 9),
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(fontSize: 16, height: 1.35),
+              style: const TextStyle(fontSize: 15, height: 1.3),
             ),
           ),
         ],

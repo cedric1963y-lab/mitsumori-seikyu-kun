@@ -5,10 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
 import '../app_scope.dart';
+import '../errors.dart';
 import '../format.dart';
 import '../models/models.dart';
 import '../plan/limits.dart';
 import '../services/review_ask.dart';
+import '../services/seal_picker.dart';
 import '../services/share_service.dart';
 import '../state/app_controller.dart';
 import '../theme.dart';
@@ -176,6 +178,48 @@ class _DocumentScreenState extends State<DocumentScreen> {
       context,
       '${merged!.number} にまとめました（明細${merged!.lines.length}行）。',
     );
+  }
+
+  Future<void> _createFrom(Doc doc, DocKind kind) async {
+    final controller = AppScope.of(context);
+    Doc? created;
+    await guard(context, () async {
+      created = await controller.createFromDocument(doc.id, kind);
+    });
+    if (created == null || !mounted) return;
+    showSnack(context, '${kind.label} ${created!.number} を作りました。', atTop: true);
+    _open(created!.id);
+  }
+
+  Future<void> _addPhotos(Doc doc) async {
+    final controller = AppScope.of(context);
+    await guard(context, () async {
+      if (!controller.premium) throw const LimitReached(LimitKind.photos);
+      final room = PlanLimits.maxPhotosPerDocument - doc.photos.length;
+      if (room <= 0) {
+        throw const InvalidInput(
+          '写真は1つの書類に${PlanLimits.maxPhotosPerDocument}枚までです。',
+        );
+      }
+      final images = await const SealPicker().pickPhotos(room);
+      if (images.isEmpty) return;
+      final added = await controller.addPhotos(doc.id, images);
+      if (mounted && added > 0) {
+        showSnack(context, '写真を$added枚添付しました。PDFの最後のページに入ります。');
+      }
+    });
+  }
+
+  Future<void> _removePhoto(Doc doc, String name) async {
+    final controller = AppScope.of(context);
+    final ok = await confirmAction(
+      context,
+      title: '写真を外しますか？',
+      body: 'この書類から写真を外します。',
+      confirmLabel: '外す',
+    );
+    if (!ok || !mounted) return;
+    await guard(context, () => controller.removePhoto(doc.id, name));
   }
 
   void _open(String id) {
@@ -385,8 +429,82 @@ class _DocumentScreenState extends State<DocumentScreen> {
           if (source != null)
             TextButton(
               onPressed: () => _open(source.id),
-              child: Text('元の見積書 ${source.number} を開く'),
+              child: Text('元の${source.kind.label} ${source.number} を開く'),
             ),
+          if (!doc.kind.premiumOnly) ...[
+            const SectionTitle('この書類から作る'),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: const Key('make-delivery'),
+                    onPressed: () => _createFrom(doc, DocKind.delivery),
+                    icon: Icon(
+                      controller.premium
+                          ? Icons.local_shipping_outlined
+                          : Icons.lock_outline,
+                    ),
+                    label: const Text('納品書'),
+                  ),
+                ),
+                if (doc.isInvoice) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      key: const Key('make-receipt'),
+                      onPressed: () => _createFrom(doc, DocKind.receipt),
+                      icon: Icon(
+                        controller.premium
+                            ? Icons.receipt_outlined
+                            : Icons.lock_outline,
+                      ),
+                      label: const Text('領収書'),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            for (final d in controller.derivedFrom(doc.id))
+              TextButton(
+                onPressed: () => _open(d.id),
+                child: Text('${d.kind.label} ${d.number} を開く'),
+              ),
+          ],
+          SectionTitle(
+            '現場写真',
+            trailing: Text(
+              '${doc.photos.length}/${PlanLimits.maxPhotosPerDocument}枚',
+              style: const TextStyle(color: AppColors.muted),
+            ),
+          ),
+          if (doc.photos.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final name in doc.photos)
+                    _PhotoThumb(
+                      key: Key('photo-\$name'),
+                      name: name,
+                      onRemove: () => _removePhoto(doc, name),
+                    ),
+                ],
+              ),
+            ),
+          OutlinedButton.icon(
+            key: const Key('add-photos'),
+            onPressed: doc.photos.length >= PlanLimits.maxPhotosPerDocument
+                ? null
+                : () => _addPhotos(doc),
+            icon: Icon(
+              controller.premium
+                  ? Icons.add_photo_alternate_outlined
+                  : Icons.lock_outline,
+            ),
+            label: const Text('写真を添付（PDFの最後に入ります）'),
+          ),
           const SectionTitle('状態'),
           SizedBox(
             width: double.infinity,
@@ -433,6 +551,57 @@ class _DocumentScreenState extends State<DocumentScreen> {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _PhotoThumb extends StatelessWidget {
+  const _PhotoThumb({required this.name, required this.onRemove, super.key});
+
+  final String name;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = AppScope.of(context);
+    return SizedBox(
+      width: 96,
+      height: 96,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: FutureBuilder<Uint8List?>(
+                future: controller.photoBytes(name),
+                builder: (context, snapshot) {
+                  final bytes = snapshot.data;
+                  if (bytes == null) {
+                    return Container(color: AppColors.greySoft);
+                  }
+                  return Image.memory(bytes, fit: BoxFit.cover);
+                },
+              ),
+            ),
+          ),
+          Positioned(
+            top: 2,
+            right: 2,
+            child: Material(
+              color: Colors.black54,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: onRemove,
+                child: const Padding(
+                  padding: EdgeInsets.all(4),
+                  child: Icon(Icons.close, size: 18, color: Colors.white),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );

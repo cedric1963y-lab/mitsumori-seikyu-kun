@@ -17,9 +17,102 @@ class Repository {
 
   String get exportDirectory => p.join(root.path, 'exports');
 
+  /// 現場写真 (JPEG), referenced by name from [Doc.photos].
+  String get photoDirectory => p.join(root.path, 'photos');
+
   Future<void> init() async {
     await root.create(recursive: true);
     await Directory(exportDirectory).create(recursive: true);
+    await Directory(photoDirectory).create(recursive: true);
+  }
+
+  File _photoFile(String name) => File(p.join(photoDirectory, p.basename(name)));
+
+  Future<void> savePhoto(String name, Uint8List bytes) async {
+    await Directory(photoDirectory).create(recursive: true);
+    await _photoFile(name).writeAsBytes(bytes, flush: true);
+  }
+
+  Future<Uint8List?> loadPhoto(String name) async {
+    final file = _photoFile(name);
+    if (!await file.exists()) return null;
+    return file.readAsBytes();
+  }
+
+  Future<void> deletePhoto(String name) async {
+    final file = _photoFile(name);
+    if (await file.exists()) await file.delete();
+  }
+
+  static const backupFormat = 'mitsumori-seikyu-backup';
+
+  /// Customers, items, documents, settings, 印影 and 現場写真 as one JSON
+  /// object for iCloud Drive. The subscription is not included: it follows
+  /// the Apple ID (購入を復元).
+  Future<Map<String, dynamic>> backupJson({
+    required DateTime createdAt,
+    required String appVersion,
+  }) async {
+    final photos = <String, String>{};
+    final dir = Directory(photoDirectory);
+    if (await dir.exists()) {
+      await for (final entry in dir.list()) {
+        if (entry is File && !entry.path.endsWith('.tmp')) {
+          photos[p.basename(entry.path)] = base64Encode(
+            await entry.readAsBytes(),
+          );
+        }
+      }
+    }
+    final seal = await loadSeal();
+    return {
+      'format': backupFormat,
+      'version': 1,
+      'appVersion': appVersion,
+      'createdAt': createdAt.millisecondsSinceEpoch,
+      'customers': (await _readObject('customers.json'))?['customers'] ?? [],
+      'items': (await _readObject('items.json'))?['items'] ?? [],
+      'documents': (await _readObject('documents.json'))?['documents'] ?? [],
+      'settings': await loadSettings(),
+      if (seal != null) 'seal': base64Encode(seal),
+      'photos': photos,
+    };
+  }
+
+  /// Replaces every saved file with the backup. Validates and decodes
+  /// everything first, so a broken file changes nothing.
+  Future<BackupSummary> restoreBackup(Object? json) async {
+    final summary = BackupSummary.parse(json);
+    final data = json as Map;
+    final photos = <String, Uint8List>{
+      for (final e in (data['photos'] as Map? ?? const {}).entries)
+        if (e.key is String && e.value is String)
+          p.basename(e.key as String): base64Decode(e.value as String),
+    };
+    final seal = data['seal'] is String
+        ? base64Decode(data['seal'] as String)
+        : null;
+    await _atomicWrite(
+      'customers.json',
+      _encoder.convert({'version': 1, 'customers': data['customers']}),
+    );
+    await _atomicWrite(
+      'items.json',
+      _encoder.convert({'version': 1, 'items': data['items']}),
+    );
+    await _atomicWrite(
+      'documents.json',
+      _encoder.convert({'version': 1, 'documents': data['documents']}),
+    );
+    await saveSettings(Map<String, dynamic>.from(data['settings'] as Map));
+    await saveSeal(seal);
+    final dir = Directory(photoDirectory);
+    if (await dir.exists()) await dir.delete(recursive: true);
+    await dir.create(recursive: true);
+    for (final e in photos.entries) {
+      await savePhoto(e.key, e.value);
+    }
+    return summary;
   }
 
   Future<List<Customer>> loadCustomers() =>
@@ -142,5 +235,54 @@ class Repository {
     final temporary = File('${target.path}.tmp');
     await temporary.writeAsString(contents, flush: true);
     await temporary.rename(target.path);
+  }
+}
+
+/// What a backup file holds, shown before restoring.
+class BackupSummary {
+  const BackupSummary({
+    required this.customers,
+    required this.items,
+    required this.documents,
+    required this.photos,
+    required this.createdAt,
+  });
+
+  final int customers;
+  final int items;
+  final int documents;
+  final int photos;
+  final DateTime? createdAt;
+
+  /// Throws [FormatException] when [json] is not a backup of this app.
+  static BackupSummary parse(Object? json) {
+    if (json is! Map || json['format'] != Repository.backupFormat) {
+      throw const FormatException('このアプリのバックアップファイルではありません。');
+    }
+    if (json['version'] != 1) {
+      throw const FormatException('このバージョンでは読み込めないバックアップです。');
+    }
+    final customers = json['customers'];
+    final items = json['items'];
+    final documents = json['documents'];
+    final settings = json['settings'];
+    final photos = json['photos'] ?? const {};
+    if (customers is! List ||
+        items is! List ||
+        documents is! List ||
+        settings is! Map ||
+        photos is! Map) {
+      throw const FormatException('バックアップファイルが壊れています。');
+    }
+    final created = json['createdAt'];
+    return BackupSummary(
+      customers: customers.length,
+      items: items.length,
+      documents: documents.length,
+      photos: photos.length,
+      createdAt: created is int
+          ? DateTime.fromMillisecondsSinceEpoch(created)
+          : null,
+    );
   }
 }

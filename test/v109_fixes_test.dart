@@ -41,15 +41,15 @@ void main() {
     if (await directory.exists()) await directory.delete(recursive: true);
   });
 
-  test('yearly fallback is ¥1,000', () {
-    expect(PlanLimits.yearlyPriceYen, 1000);
-    expect(PlanLimits.yearlyPriceLabel, '¥1,000');
-    expect(PlanLimits.monthlyPriceYen, 100);
-    expect(PlanLimits.monthlyPriceLabel, '¥100');
-    expect(PlanLimits.priceLabelFor(PlanLimits.yearlyProductId), '¥1,000');
+  test('yearly fallback is ¥2,000 (1.1.0: new subscribers)', () {
+    expect(PlanLimits.yearlyPriceYen, 2000);
+    expect(PlanLimits.yearlyPriceLabel, '¥2,000');
+    expect(PlanLimits.monthlyPriceYen, 200);
+    expect(PlanLimits.monthlyPriceLabel, '¥200');
+    expect(PlanLimits.priceLabelFor(PlanLimits.yearlyProductId), '¥2,000');
   });
 
-  testWidgets('paywall fallback yearly price is ¥1,000 before products load', (
+  testWidgets('paywall fallback yearly price is ¥2,000 before products load', (
     tester,
   ) async {
     phoneSize(tester);
@@ -57,9 +57,10 @@ void main() {
     expect(controller!.storeProducts, isEmpty);
     await tester.pumpWidget(host(controller, const PremiumScreen()));
     await frames(tester);
-    expect(find.text('¥1,000'), findsOneWidget);
-    expect(find.text('¥1,200'), findsNothing);
-    expect(find.text('¥100'), findsOneWidget);
+    expect(find.text('¥200'), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const Key('buy-yearly')), 200);
+    expect(find.text('¥2,000'), findsOneWidget);
+    expect(find.text('¥1,000'), findsNothing);
     controller.dispose();
   });
 

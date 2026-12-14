@@ -5,6 +5,9 @@ import '../errors.dart';
 import '../format.dart';
 import '../models/models.dart';
 import '../plan/limits.dart';
+import '../logic/sales_summary.dart';
+import '../logic/tax_csv.dart';
+import '../services/backup_files.dart';
 import '../services/links.dart';
 import '../services/share_service.dart';
 import '../services/toolbox.dart';
@@ -13,6 +16,7 @@ import '../widgets/common.dart';
 import 'profile_screen.dart';
 import '../widgets/help_button.dart';
 import 'guide_screen.dart';
+import 'sales_report_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -157,6 +161,88 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Panel(
+            key: const Key('premium-tools'),
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                ListTile(
+                  key: const Key('open-sales-report'),
+                  leading: Icon(
+                    controller.premium
+                        ? Icons.bar_chart_outlined
+                        : Icons.lock_outline,
+                    color: AppColors.slate,
+                  ),
+                  title: const Text(
+                    '売上・未入金の集計',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: const Text('取引先別・月別（プレミアム）'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => guard(context, () async {
+                    if (!controller.premium) {
+                      throw const LimitReached(LimitKind.report);
+                    }
+                    await Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const SalesReportScreen(),
+                      ),
+                    );
+                  }),
+                ),
+                const Divider(height: 1),
+                Builder(
+                  builder: (tileContext) => ListTile(
+                    key: const Key('export-tax-csv'),
+                    leading: Icon(
+                      controller.premium
+                          ? Icons.request_page_outlined
+                          : Icons.lock_outline,
+                      color: AppColors.slate,
+                    ),
+                    title: const Text(
+                      '確定申告用の年間売上CSV',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    subtitle: const Text('freee・弥生会計に取り込める形式（プレミアム）'),
+                    onTap: () => _exportTaxCsv(context, tileContext),
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  key: const Key('backup-icloud'),
+                  leading: Icon(
+                    controller.premium
+                        ? Icons.cloud_upload_outlined
+                        : Icons.lock_outline,
+                    color: AppColors.slate,
+                  ),
+                  title: const Text(
+                    'iCloud Driveにバックアップ',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: const Text('機種変更のときの引き継ぎに（プレミアム）'),
+                  onTap: () => _backup(context),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  key: const Key('restore-backup'),
+                  leading: const Icon(
+                    Icons.cloud_download_outlined,
+                    color: AppColors.slate,
+                  ),
+                  title: const Text(
+                    'バックアップから復元',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: const Text('新しいiPhoneでバックアップファイルを選びます'),
+                  onTap: () => _restore(context),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Panel(
             key: const Key('toolbox-panel'),
             padding: EdgeInsets.zero,
             child: Column(
@@ -226,7 +312,7 @@ class SettingsScreen extends StatelessWidget {
           const Panel(
             child: _Block(
               title: 'データの保存場所',
-              body: '書類・取引先・品目・自社情報はこのiPhoneの中だけに保存されます。アカウントは不要で、運営のサーバーには送りません。\n\niPhoneのバックアップをオンにしている場合、Appleのバックアップに含まれることがあります。アプリを削除すると、データも消えます。',
+              body: '書類・取引先・品目・自社情報はこのiPhoneの中だけに保存されます。アカウントは不要で、運営のサーバーには送りません。\n\niPhoneのバックアップをオンにしている場合、Appleのバックアップに含まれることがあります。アプリを削除すると、データも消えます。\n\n「iCloud Driveにバックアップ」を使うと、選んだ場所（iCloud Driveなど）に1つのファイルとして保存されます。新しいiPhoneでは「バックアップから復元」でそのファイルを選んでください。',
             ),
           ),
           const SizedBox(height: 10),
@@ -363,4 +449,119 @@ Future<void> _pickLineLabel(BuildContext context) async {
   );
   if (picked == null || !context.mounted) return;
   await guard(context, () => controller.setLineLabel(picked));
+}
+
+
+Future<void> _exportTaxCsv(BuildContext context, BuildContext tileContext) async {
+  final controller = AppScope.of(context);
+  if (!controller.premium) {
+    await openPremium(context, reason: LimitKind.taxCsv);
+    return;
+  }
+  final origin = shareOriginOf(tileContext);
+  final years = salesYears(controller.documents, controller.now);
+  var year = years.first;
+  final picked = await showModalBottomSheet<(int, TaxCsvFormat)>(
+    context: context,
+    builder: (sheetContext) => StatefulBuilder(
+      builder: (sheetContext, setSheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                '確定申告用の年間売上CSV',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'その年（1月〜12月）の請求書を、売上（売掛金／売上高・税込）として書き出します。',
+                style: TextStyle(color: AppColors.muted, height: 1.4),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final y in years)
+                    ChoiceChip(
+                      key: Key('tax-year-$y'),
+                      label: Text('$y年'),
+                      selected: y == year,
+                      onSelected: (_) => setSheet(() => year = y),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              for (final format in TaxCsvFormat.values) ...[
+                OutlinedButton(
+                  key: Key('tax-format-${format.key}'),
+                  onPressed: () => Navigator.pop(sheetContext, (year, format)),
+                  child: Text(format.label),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+  if (picked == null || !context.mounted) return;
+  await guard(context, () async {
+    final path = await controller.exportTaxCsv(picked.$1, picked.$2);
+    await shareFile(
+      path: path,
+      fileName: path.split('/').last,
+      mimeType: 'text/csv',
+      subject: '年間売上 ${picked.$1}年',
+      origin: origin,
+    );
+  });
+}
+
+Future<void> _backup(BuildContext context) async {
+  final controller = AppScope.of(context);
+  var saved = false;
+  await guard(context, () async {
+    if (!controller.premium) throw const LimitReached(LimitKind.backup);
+    final path = await controller.exportBackup();
+    saved = await const BackupFiles().save(path);
+  });
+  if (saved && context.mounted) {
+    showSnack(context, 'バックアップを保存しました。新しいiPhoneでは「バックアップから復元」で選んでください。');
+  }
+}
+
+Future<void> _restore(BuildContext context) async {
+  final controller = AppScope.of(context);
+  String? text;
+  try {
+    text = await const BackupFiles().open();
+  } catch (_) {
+    if (context.mounted) showSnack(context, 'ファイルを読み込めませんでした。');
+    return;
+  }
+  if (text == null || !context.mounted) return;
+  final source = text;
+  var ok = false;
+  await guard(context, () async {
+    final summary = controller.inspectBackup(source);
+    final when = summary.createdAt == null
+        ? ''
+        : '（${formatJapaneseDate(summary.createdAt!)}作成）';
+    ok = await confirmAction(
+      context,
+      title: 'バックアップから復元しますか？',
+      body:
+          'このiPhoneのデータを、バックアップ$whenの取引先${summary.customers}件・品目${summary.items}件・書類${summary.documents}件に置き換えます。今のデータは消えます。',
+      confirmLabel: '復元する',
+    );
+  });
+  if (!ok || !context.mounted) return;
+  final done = await guard(context, () async {
+    await controller.restoreBackup(source);
+  });
+  if (done && context.mounted) showSnack(context, '復元しました。');
 }
